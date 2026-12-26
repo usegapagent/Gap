@@ -22,25 +22,29 @@ const statSalt24=statJoin24(statDir24,'secret')
 function sharing24(){
  try{return !process.env.DO_NOT_TRACK&&!process.env.GAP_NO_STATS&&statFS24.readFileSync(statOn24,'utf8')==='opt-in-v1\n'}catch{return false}
 }
+function localKey24(){
+ statFS24.mkdirSync(statDir24,{recursive:true,mode:0o700})
+ if(!statFS24.lstatSync(statDir24).isDirectory())throw Error('Unsafe statistics directory.')
+ if(!statFS24.existsSync(statSalt24))statFS24.writeFileSync(statSalt24,statRandom24(32),{mode:0o600,flag:'wx'})
+}
 function preference24(choice){
  if(choice==='off') {
   try{statFS24.unlinkSync(statOn24)}catch(e){if(e.code!=='ENOENT')throw e}
  }else if(choice==='on'){
-  statFS24.mkdirSync(statDir24,{recursive:true,mode:0o700})
-  if(!statFS24.lstatSync(statDir24).isDirectory())throw Error('Unsafe statistics directory.')
-  if(!statFS24.existsSync(statSalt24))statFS24.writeFileSync(statSalt24,statRandom24(32),{mode:0o600,flag:'wx'})
+  localKey24()
   if(!statFS24.existsSync(statOn24))statFS24.writeFileSync(statOn24,'opt-in-v1\n',{flag:'wx',mode:0o600})
  }else if(choice!=='status')throw Error('Choose stats on, off or status.')
  console.log('Optional GAP statistics '+(sharing24()?'enabled':'disabled')+'.')
 }
-async function share24(unit,names){
- if(!sharing24()||!names.length)return
+async function share24(unit,names,once=false){
+ if(process.env.DO_NOT_TRACK||process.env.GAP_NO_STATS||(!once&&!sharing24())||!names.length)return false
  try{
   const salt=statFS24.readFileSync(statSalt24)
   if(salt.length!==32)return
   const events=[...new Set(names)].filter(name=>/^(review|nori|moku|lumi|koda|mochi|yuzu|piko|install-(claude|codex|gemini|copilot|grok|antigravity|opencode|pi|hermes|devin|replit))$/.test(name)).map(name=>({name,key:statMac24('sha256',salt).update(unit+'|'+name).digest('hex')}))
   if(!events.length)return
-  await fetch('https://gapagents.pages.dev/api/activity',{method:'POST',headers:{'Content-Type':'application/json','X-GAP-Metrics':'1'},body:JSON.stringify({events}),redirect:'error',credentials:'omit',signal:AbortSignal.timeout(1800)})
+  const response=await fetch('https://gapagents.pages.dev/api/activity',{method:'POST',headers:{'Content-Type':'application/json','X-GAP-Metrics':'1'},body:JSON.stringify({events}),redirect:'error',credentials:'omit',signal:AbortSignal.timeout(12000)})
+  return response.status===204
  }catch{/* A missing network must never fail an installation or a local review. */}
 }
 
@@ -50,11 +54,13 @@ async function main(){
  if(action==='stats'&&args.length<=1)return preference24(args[0]||'status')
  if(['-v','--version'].includes(action)){console.log('2.4.0-pilot.1');return}
  if(['help','-h','--help'].includes(action)){
-   console.log('GAP 2.4 · Smart · Seven skills\n  gap install [tool ...]  Choose tools, install and verify\n  gap stats on|off|status  Optional anonymous counts, off by default\n  gap check <tool ...>    Verify installed files\n  gap clients             List the 11 targets\n  gap doctor              Check your environment\nRun Replit setup from the project root. Other targets install under your home folder.')
+   console.log('GAP 2.4 · Smart · Seven skills\n  gap install [tool ...]  Choose tools, install and verify\n  gap stats on|off|status  Optional anonymous counts, off by default\n  gap report-install <tool>  Verify and share one setup without enabling ongoing reporting\n  gap check <tool ...>    Verify installed files\n  gap clients             List the 11 targets\n  gap doctor              Check your environment\nRun Replit setup from the project root. Other targets install under your home folder.')
    return
  }
  if(['doctor','clients'].includes(action)&&!args.length){call([action]);return}
- if(!['install','check'].includes(action))throw Error('Expected install, check, doctor or clients. See --help.')
+ const once=action==='report-install'
+ if(once&&(!process.stdin.isTTY||args.length!==1||process.env.DO_NOT_TRACK||process.env.GAP_NO_STATS))throw Error('Use report-install with one tool in an interactive terminal. DO_NOT_TRACK and GAP_NO_STATS block submission.')
+ if(!once&&!['install','check'].includes(action))throw Error('Expected install, check, report-install, doctor or clients. See --help.')
  const {targets}=JSON.parse(call(['clients'],true))
  const keys=Object.keys(targets)
  const group=['claude','codex','gemini']
@@ -69,15 +75,19 @@ async function main(){
    const line=await rl.question('\nChoose by number or name, separated by commas (Enter to cancel) › ')
    if(!line.trim()){console.log('Cancelled');return}
    chosen=line.trim().split(/[,\s]+/)
-   if(action==='install'&&!sharing24()&&!process.env.DO_NOT_TRACK&&!process.env.GAP_NO_STATS){
-    console.log('Optional counts on this device: verified tool setups, reviews with results and delegated agent names. No code, paths or prompts. Public totals only. Use "stats off" instead of "install" to stop sharing.')
-    enable=/^(y|yes)$/i.test((await rl.question('Share these counts? [y/N] › ')).trim())
-   }
   }finally{rl.close()}
  }
  const tools=[...new Set(chosen.map(x=>x.toLowerCase()).flatMap(x=>x==='12'||x==='core'?group:[/^\d+$/.test(x)?keys[Number(x)-1]:x]))]
  if(!tools.length||tools.some(x=>!keys.includes(x)))throw Error('Unknown tool. Choose from '+keys.join(', ')+'.')
  if(tools.includes('replit')&&[resolve(homedir()),resolve('/')].includes(process.cwd()))throw Error('Run this in the Replit project directory.')
+ if(once&&tools.length!==1)throw Error('Choose exactly one assistant.')
+ if(action==='install'&&process.stdin.isTTY&&!process.env.CI&&!sharing24()&&!process.env.DO_NOT_TRACK&&!process.env.GAP_NO_STATS){
+  const rl=createInterface({input:process.stdin,output:process.stdout})
+  try{
+    console.log('Optional counts on this device: verified tool setups, reviews with results and delegated agent names. No code, paths or prompts. Public totals only. Use "stats off" instead of "install" to stop sharing.')
+    enable=/^(y|yes)$/i.test((await rl.question('Share these counts? [y/N] › ')).trim())
+  }finally{rl.close()}
+ }
  const verified=[]
  try{for(const target of tools){
   const task=['setup',target,...(target==='replit'?['--project']:[])]
@@ -89,8 +99,23 @@ async function main(){
  }finally{
   if(action==='install'&&verified.length){
    if(enable)try{preference24('on')}catch{console.error('Could not enable statistics.')}
-   await share24('setup',verified)
+   if(sharing24()){
+    const ok=await share24('setup',verified)
+    console.log(ok?'Setup report accepted. Repeat reports count only once.':'Setup verified, but reporting was not confirmed. Retry with report-install '+tools[0]+'.')
+   }else console.log('Statistics off. No setup report sent.')
   }
+ }
+ if(once){
+  const rl=createInterface({input:process.stdin,output:process.stdout})
+  let agreed=false
+  try{
+   console.log('Share one verified '+targets[tools[0]][0]+' setup and a deduplication key with GAP. No code, paths or prompts. Your ongoing sharing preference stays unchanged.')
+   agreed=/^(y|yes)$/i.test((await rl.question('Send this setup report? [y/N] › ')).trim())
+  }finally{rl.close()}
+  if(!agreed){console.log('No report sent.');return}
+  localKey24()
+  if(!await share24('setup',verified,true))throw Error('Report not confirmed. You can retry the same command without double counting.')
+  console.log('Setup report accepted. Repeat reports count only once.')
  }
  if(action==='install')console.log('Restart your coding assistant in your project. Ask it to use GAP in Smart mode.')
 }

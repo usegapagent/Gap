@@ -51,7 +51,7 @@ The folders here mirror the installed Codex files. The bundled installer generat
 
 ## Optional activity counts
 
-Sharing is off by default. Answer yes in the interactive installer or run `npx usegapagent/Gap stats on` to opt in for this account on this machine. Check with `npx usegapagent/Gap stats status` or disable with `npx usegapagent/Gap stats off`. Set DO_NOT_TRACK=1 or GAP_NO_STATS=1 to suppress reporting. No reporting is needed to use GAP.
+Sharing is off by default. Already installed GAP? Run `npx usegapagent/Gap report-install claude` to check the installed files and optionally report a single Claude Code setup. This does not enable ongoing reporting or reinstall anything. Replace `claude` with your assistant’s name as needed. Answer yes in the interactive installer or run `npx usegapagent/Gap stats on` to opt in for this account on this machine. Check with `npx usegapagent/Gap stats status` or disable with `npx usegapagent/Gap stats off`. Set DO_NOT_TRACK=1 or GAP_NO_STATS=1 to suppress reporting. No reporting is needed to use GAP.
 
 The installer reports each verified tool setup once per local preference folder. A saved, unblocked result counts one review per session. A separate agent counts once per role per review when its response is recorded as delegated. Inline work, standalone skill invocations outside the planner and unrecorded work are not counted. The assistant reports delegation, which GAP cannot independently attest.
 
