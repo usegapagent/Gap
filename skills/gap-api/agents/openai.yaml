@@ -1,0 +1,6 @@
+interface:
+  display_name: "GAP · Koda"
+  short_description: "Review api with the local GAP engine"
+  default_prompt: "Use $gap-api to review this project without changing files."
+policy:
+  allow_implicit_invocation: false

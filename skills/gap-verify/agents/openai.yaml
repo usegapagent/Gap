@@ -1,0 +1,6 @@
+interface:
+  display_name: "GAP · Piko"
+  short_description: "Review verify with the local GAP engine"
+  default_prompt: "Use $gap-verify to review this project without changing files."
+policy:
+  allow_implicit_invocation: false

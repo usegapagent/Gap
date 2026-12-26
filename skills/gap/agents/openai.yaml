@@ -1,0 +1,6 @@
+interface:
+  display_name: "GAP · Product review"
+  short_description: "Review product behavior with the local GAP engine"
+  default_prompt: "Use $gap to review this project without changing files."
+policy:
+  allow_implicit_invocation: false

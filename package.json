@@ -1,0 +1,28 @@
+{
+  "name": "@usegapagent/gap",
+  "version": "2.4.0-pilot.1",
+  "description": "Seven open-source review skills for your coding assistant.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/usegapagent/Gap.git"
+  },
+  "homepage": "https://gap-one-lab.glitteringrhea17.chatgpt.site",
+  "bin": {
+    "gap": "./bin/cli.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "bin/",
+    "skills/",
+    "agents/",
+    "verify.mjs",
+    "THIRD_PARTY.txt"
+  ],
+  "scripts": {
+    "test": "node verify.mjs"
+  }
+}

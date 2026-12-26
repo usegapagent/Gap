@@ -1,0 +1,6 @@
+interface:
+  display_name: "GAP · Lumi"
+  short_description: "Review flows with the local GAP engine"
+  default_prompt: "Use $gap-flows to review this project without changing files."
+policy:
+  allow_implicit_invocation: false
