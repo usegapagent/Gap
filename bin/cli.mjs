@@ -15,7 +15,7 @@ function call(args,read=false){
 import * as statFS24 from 'node:fs'
 import {homedir as statHome24} from 'node:os'
 import {join as statJoin24} from 'node:path'
-import {randomBytes as statRandom24,createHmac as statMac24} from 'node:crypto'
+import {createHash,randomBytes as statRandom24,createHmac as statMac24} from 'node:crypto'
 const statDir24=statJoin24(statHome24(),'.gap-usage')
 const statOn24=statJoin24(statDir24,'enabled')
 const statSalt24=statJoin24(statDir24,'secret')
@@ -46,6 +46,41 @@ async function share24(unit,names,once=false){
   const response=await fetch('https://gapagents.pages.dev/api/activity',{method:'POST',headers:{'Content-Type':'application/json','X-GAP-Metrics':'1'},body:JSON.stringify({events}),redirect:'error',credentials:'omit',signal:AbortSignal.timeout(12000)})
   return response.status===204
  }catch{/* A missing network must never fail an installation or a local review. */}
+}
+
+// The first public 2.4 release (75b2389) predates the optional activity sender.
+// Do not run a user's installed script or accept a version string as proof.
+function verifySetup(task,target,allowOriginal){
+ const result=spawnSync(process.execPath,[engine,...task,'--check'],{stdio:['ignore','pipe','inherit'],encoding:'utf8'})
+ if(result.error)throw result.error
+ if(result.status===0){process.stdout.write(result.stdout);return}
+ if(allowOriginal&&result.status===2){
+  const manifest=JSON.parse(statFS24.readFileSync(new URL('./original-2.4.json',import.meta.url),'utf8'))[target]
+  const base=statFS24.realpathSync(target==='replit'?process.cwd():homedir())
+  const differences=[]
+  for(const [relative,digest] of Object.entries(manifest)){
+   const parts=relative.split('/')
+   let file=base
+   try{
+    for(const part of parts.slice(0,-1)){
+     file=statJoin24(file,part)
+     if(!statFS24.lstatSync(file).isDirectory())throw Error()
+    }
+    file=statJoin24(file,parts.at(-1))
+    const info=statFS24.lstatSync(file)
+    if(!info.isFile()||info.size>3000000||createHash('sha256').update(statFS24.readFileSync(file)).digest('hex')!==digest)throw Error()
+   }catch{differences.push(relative)}
+  }
+  if(Object.keys(manifest).length>=9&&!differences.length){
+   console.log('Original GAP 2.4 verified. This build does not send ongoing review statistics. Installed files unchanged.')
+   return
+  }
+  process.stdout.write(result.stdout)
+  if(differences.length)console.error('Local differences from the original 2.4 release: '+differences.join(', '))
+  throw Error('Setup could not be verified. No report sent. Your files were left unchanged.')
+ }
+ process.stdout.write(result.stdout||'')
+ throw Error('GAP could not finish '+task.join(' ')+' --check. Review the message above.')
 }
 
 async function main(){
@@ -92,7 +127,7 @@ async function main(){
  try{for(const target of tools){
   const task=['setup',target,...(target==='replit'?['--project']:[])]
   if(action==='install')call(task)
-  call([...task,'--check'])
+  verifySetup(task,target,once||action==='check')
   verified.push('install-'+target)
   console.log('✓ '+targets[target][0]+' · files verified')
  }
