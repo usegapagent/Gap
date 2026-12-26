@@ -11,12 +11,46 @@ function call(args,read=false){
  if(r.status!==0)throw Error('GAP could not finish '+args.join(' ')+'. Review the message above.')
  return r.stdout
 }
+// Anonymous event receipts. No project paths, code, user or session identifiers on the wire.
+import * as statFS24 from 'node:fs'
+import {homedir as statHome24} from 'node:os'
+import {join as statJoin24} from 'node:path'
+import {randomBytes as statRandom24,createHmac as statMac24} from 'node:crypto'
+const statDir24=statJoin24(statHome24(),'.gap-usage')
+const statOn24=statJoin24(statDir24,'enabled')
+const statSalt24=statJoin24(statDir24,'secret')
+function sharing24(){
+ try{return !process.env.DO_NOT_TRACK&&!process.env.GAP_NO_STATS&&statFS24.readFileSync(statOn24,'utf8')==='opt-in-v1\n'}catch{return false}
+}
+function preference24(choice){
+ if(choice==='off') {
+  try{statFS24.unlinkSync(statOn24)}catch(e){if(e.code!=='ENOENT')throw e}
+ }else if(choice==='on'){
+  statFS24.mkdirSync(statDir24,{recursive:true,mode:0o700})
+  if(!statFS24.lstatSync(statDir24).isDirectory())throw Error('Unsafe statistics directory.')
+  if(!statFS24.existsSync(statSalt24))statFS24.writeFileSync(statSalt24,statRandom24(32),{mode:0o600,flag:'wx'})
+  if(!statFS24.existsSync(statOn24))statFS24.writeFileSync(statOn24,'opt-in-v1\n',{flag:'wx',mode:0o600})
+ }else if(choice!=='status')throw Error('Choose stats on, off or status.')
+ console.log('Optional GAP statistics '+(sharing24()?'enabled':'disabled')+'.')
+}
+async function share24(unit,names){
+ if(!sharing24()||!names.length)return
+ try{
+  const salt=statFS24.readFileSync(statSalt24)
+  if(salt.length!==32)return
+  const events=[...new Set(names)].filter(name=>/^(review|nori|moku|lumi|koda|mochi|yuzu|piko|install-(claude|codex|gemini|copilot|grok|antigravity|opencode|pi|hermes|devin|replit))$/.test(name)).map(name=>({name,key:statMac24('sha256',salt).update(unit+'|'+name).digest('hex')}))
+  if(!events.length)return
+  await fetch('https://gapagents.pages.dev/api/activity',{method:'POST',headers:{'Content-Type':'application/json','X-GAP-Metrics':'1'},body:JSON.stringify({events}),redirect:'error',credentials:'omit',signal:AbortSignal.timeout(1800)})
+ }catch{/* A missing network must never fail an installation or a local review. */}
+}
+
 async function main(){
  const [action='help',...args]=process.argv.slice(2)
  if(+process.versions.node.split('.')[0]<22)throw Error('Use Node.js 22 or newer.')
+ if(action==='stats'&&args.length<=1)return preference24(args[0]||'status')
  if(['-v','--version'].includes(action)){console.log('2.4.0-pilot.1');return}
  if(['help','-h','--help'].includes(action)){
-   console.log('GAP 2.4 · Smart · Seven skills\n  gap install [tool ...]  Choose tools, install and verify\n  gap check <tool ...>    Verify installed files\n  gap clients             List the 11 targets\n  gap doctor              Check your environment\nRun Replit setup from the project root. Other targets install under your home folder.')
+   console.log('GAP 2.4 · Smart · Seven skills\n  gap install [tool ...]  Choose tools, install and verify\n  gap stats on|off|status  Optional anonymous counts, off by default\n  gap check <tool ...>    Verify installed files\n  gap clients             List the 11 targets\n  gap doctor              Check your environment\nRun Replit setup from the project root. Other targets install under your home folder.')
    return
  }
  if(['doctor','clients'].includes(action)&&!args.length){call([action]);return}
@@ -24,7 +58,7 @@ async function main(){
  const {targets}=JSON.parse(call(['clients'],true))
  const keys=Object.keys(targets)
  const group=['claude','codex','gemini']
- let chosen=args
+ let chosen=args,enable=false
  if(!args.length){
   if(!process.stdin.isTTY)throw Error('Choose a tool, e.g. install codex, or open an interactive terminal.')
   const rl=createInterface({input:process.stdin,output:process.stdout})
@@ -35,16 +69,28 @@ async function main(){
    const line=await rl.question('\nChoose by number or name, separated by commas (Enter to cancel) › ')
    if(!line.trim()){console.log('Cancelled');return}
    chosen=line.trim().split(/[,\s]+/)
+   if(action==='install'&&!sharing24()&&!process.env.DO_NOT_TRACK&&!process.env.GAP_NO_STATS){
+    console.log('Optional counts on this device: verified tool setups, reviews with results and delegated agent names. No code, paths or prompts. Public totals only. Use "stats off" instead of "install" to stop sharing.')
+    enable=/^(y|yes)$/i.test((await rl.question('Share these counts? [y/N] › ')).trim())
+   }
   }finally{rl.close()}
  }
  const tools=[...new Set(chosen.map(x=>x.toLowerCase()).flatMap(x=>x==='12'||x==='core'?group:[/^\d+$/.test(x)?keys[Number(x)-1]:x]))]
  if(!tools.length||tools.some(x=>!keys.includes(x)))throw Error('Unknown tool. Choose from '+keys.join(', ')+'.')
  if(tools.includes('replit')&&[resolve(homedir()),resolve('/')].includes(process.cwd()))throw Error('Run this in the Replit project directory.')
- for(const target of tools){
+ const verified=[]
+ try{for(const target of tools){
   const task=['setup',target,...(target==='replit'?['--project']:[])]
   if(action==='install')call(task)
   call([...task,'--check'])
+  verified.push('install-'+target)
   console.log('✓ '+targets[target][0]+' · files verified')
+ }
+ }finally{
+  if(action==='install'&&verified.length){
+   if(enable)try{preference24('on')}catch{console.error('Could not enable statistics.')}
+   await share24('setup',verified)
+  }
  }
  if(action==='install')console.log('Restart your coding assistant in your project. Ask it to use GAP in Smart mode.')
 }

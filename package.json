@@ -1,5 +1,5 @@
 {
-  "name": "@usegapagent/gap",
+  "name": "gapagents",
   "version": "2.4.0-pilot.1",
   "description": "Seven open-source review skills for your coding assistant.",
   "license": "MIT",
@@ -8,8 +8,9 @@
     "type": "git",
     "url": "git+https://github.com/usegapagent/Gap.git"
   },
-  "homepage": "https://gap-one-lab.glitteringrhea17.chatgpt.site",
+  "homepage": "https://gapagents.pages.dev",
   "bin": {
+    "gapagents": "./bin/cli.mjs",
     "gap": "./bin/cli.mjs"
   },
   "engines": {

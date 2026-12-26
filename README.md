@@ -6,15 +6,15 @@ Seven review skills for the coding assistant you already use. GAP gives each rev
 
 ## Install all seven skills
 
-From a terminal with Node.js 22+ and npm, run
+From a terminal with Node.js 22+, npm and Git, run
 
 ```sh
-npx github:usegapagent/Gap install
+npx usegapagent/Gap install
 ```
 
-Choose one or more assistants, or pass their names directly. For instance, `npx github:usegapagent/Gap install codex claude` installs and checks both tools. Run Replit setup in the project root. The CLI has no external dependencies or automatic postinstall scripts.
+Choose one or more assistants, or pass their names directly. For instance, `npx usegapagent/Gap install codex claude` installs and checks both tools. Run Replit setup in the project root. The CLI has no external dependencies or automatic postinstall scripts.
 
-For an installation without Git, download [GAP-skills.zip](https://gap-one-lab.glitteringrhea17.chatgpt.site/GAP-skills.zip), extract it and run `node bin/cli.mjs install` in the extracted gap directory.
+For an installation without Git, download [GAP-skills.zip](https://gapagents.pages.dev/GAP-skills.zip), extract it and run `node bin/cli.mjs install` in the extracted gap directory.
 
 ## Inspect the installer
 
@@ -48,6 +48,14 @@ In Claude Code use `/gap smart`. In Gemini CLI ask to use the gap skill in Smart
 | [Piko](skills/gap-verify/SKILL.md) | What evidence would overturn the claim? |
 
 The folders here mirror the installed Codex files. The bundled installer generates its own copies. Run `node verify.mjs` to compare the two in a temporary home before submitting changes. The command uses no live model. Include a minimal, synthetic example in issues and keep your project code, private logs and credentials out of reports.
+
+## Optional activity counts
+
+Sharing is off by default. Answer yes in the interactive installer or run `npx usegapagent/Gap stats on` to opt in for this account on this machine. Check with `npx usegapagent/Gap stats status` or disable with `npx usegapagent/Gap stats off`. Set DO_NOT_TRACK=1 or GAP_NO_STATS=1 to suppress reporting. No reporting is needed to use GAP.
+
+The installer reports each verified tool setup once per local preference folder. A saved, unblocked result counts one review per session. A separate agent counts once per role per review when its response is recorded as delegated. Inline work, standalone skill invocations outside the planner and unrecorded work are not counted. The assistant reports delegation, which GAP cannot independently attest.
+
+Only event names and a different opaque deduplication key per event go to https://gapagents.pages.dev/api/activity. The random secret in ~/.gap-usage stays local. No project data, prompts, paths, usernames or stable device ID are sent. Network providers process connection metadata. The backend stores event receipts and aggregate counts, with short-lived rate limits. Turning off stops future reporting and keeps existing counts. See https://gapagents.pages.dev/faq for details.
 
 ## License
 
