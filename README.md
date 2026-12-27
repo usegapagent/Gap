@@ -16,6 +16,14 @@ Choose one or more assistants, or pass their names directly. For instance, `npx 
 
 For an installation without Git, download [GAP-skills.zip](https://gapagents.pages.dev/GAP-skills.zip), extract it and run `node bin/cli.mjs install` in the extracted gap directory.
 
+## Update an existing installation
+
+Run `npx usegapagent/Gap install` again and select the same assistants. GAP checks all selected tools before writing. Recognized releases, including the original public GAP 2.4, update in place. An up-to-date installation keeps its files and timestamps. Codex and Gemini share their skills directory. For Replit, run the command inside the project.
+
+If a managed file contains personal edits or a path is a symbolic link, GAP stops before applying the update. Review the reported location and keep your changes. Extra files are left alone. If final verification fails, GAP attempts to restore the original files and reports any recovery locations. Reporting stays optional.
+
+If npm cannot fetch the GitHub package, use `npx https://gapagents.pages.dev/gap-2.4.tgz install`.
+
 ## Inspect the installer
 
 Download and extract this repository or clone it. From the repository root, inspect the installer and run
@@ -23,11 +31,11 @@ Download and extract this repository or clone it. From the repository root, insp
 ```sh
 node skills/gap/scripts/gap.mjs doctor
 node skills/gap/scripts/gap.mjs clients
-node skills/gap/scripts/gap.mjs setup codex
-node skills/gap/scripts/gap.mjs setup codex --check
+node bin/cli.mjs install codex
+node bin/cli.mjs check codex
 ```
 
-Replace `codex` with `claude` or `gemini` for those clients. The setup command writes to your personal skills and agent folders. Codex and Gemini CLI share some skills. Start a new session in the project you want to review. In Codex, try
+Replace `codex` with `claude` or `gemini` for those clients. The install command writes to your personal skills and agent folders. Codex and Gemini CLI share some skills. Start a new session in the project you want to review. In Codex, try
 
 > $gap smart Check the last change for missed edge cases. Follow the saved data back to the UI and try to disprove each finding. Report the evidence before editing.
 

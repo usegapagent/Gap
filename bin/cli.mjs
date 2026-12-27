@@ -4,6 +4,7 @@ import {createInterface} from 'node:readline/promises'
 import {fileURLToPath} from 'node:url'
 import {homedir} from 'node:os'
 import {resolve} from 'node:path'
+import {installTools} from './update.mjs'
 const engine=fileURLToPath(new URL('../skills/gap/scripts/gap.mjs',import.meta.url))
 function call(args,read=false){
  const r=spawnSync(process.execPath,[engine,...args],{stdio:read?['ignore','pipe','inherit']:'inherit',encoding:'utf8'})
@@ -89,7 +90,7 @@ async function main(){
  if(action==='stats'&&args.length<=1)return preference24(args[0]||'status')
  if(['-v','--version'].includes(action)){console.log('2.4.0-pilot.1');return}
  if(['help','-h','--help'].includes(action)){
-   console.log('GAP 2.4 · Smart · Seven skills\n  gap install [tool ...]  Choose tools, install and verify\n  gap stats on|off|status  Optional anonymous counts, off by default\n  gap report-install <tool>  Verify and share one setup without enabling ongoing reporting\n  gap check <tool ...>    Verify installed files\n  gap clients             List the 11 targets\n  gap doctor              Check your environment\nRun Replit setup from the project root. Other targets install under your home folder.')
+   console.log('GAP 2.4 · Smart · Seven skills\n  gap install [tool ...]  Install or safely update selected tools\n  gap stats on|off|status  Optional anonymous counts, off by default\n  gap report-install <tool>  Verify and share one setup without enabling ongoing reporting\n  gap check <tool ...>    Verify installed files\n  gap clients             List the 11 targets\n  gap doctor              Check your environment\nRun Replit setup from the project root. Other targets install under your home folder.')
    return
  }
  if(['doctor','clients'].includes(action)&&!args.length){call([action]);return}
@@ -123,22 +124,22 @@ async function main(){
     enable=/^(y|yes)$/i.test((await rl.question('Share these counts? [y/N] › ')).trim())
   }finally{rl.close()}
  }
- const verified=[]
- try{for(const target of tools){
-  const task=['setup',target,...(target==='replit'?['--project']:[])]
-  if(action==='install')call(task)
-  verifySetup(task,target,once||action==='check')
-  verified.push('install-'+target)
-  console.log('✓ '+targets[target][0]+' · files verified')
- }
- }finally{
-  if(action==='install'&&verified.length){
-   if(enable)try{preference24('on')}catch{console.error('Could not enable statistics.')}
-   if(sharing24()){
-    const ok=await share24('setup',verified)
-    console.log(ok?'Setup report accepted. Repeat reports count only once.':'Setup verified, but reporting was not confirmed. Retry with report-install '+tools[0]+'.')
-   }else console.log('Statistics off. No setup report sent.')
+ const verifyAll=()=>{
+  for(const target of tools){
+   const task=['setup',target,...(target==='replit'?['--project']:[])]
+   verifySetup(task,target,action!=='install')
   }
+ }
+ if(action==='install')installTools(engine,tools,verifyAll)
+ else verifyAll()
+ for(const target of tools)console.log('✓ '+targets[target][0]+' · files verified')
+ const verified=tools.map(target=>'install-'+target)
+ if(action==='install'){
+  if(enable)try{preference24('on')}catch{console.error('Could not enable statistics.')}
+  if(sharing24()){
+   const ok=await share24('setup',verified)
+   console.log(ok?'Setup report accepted. Repeat reports count only once.':'Setup verified, but reporting was not confirmed. Retry with report-install '+tools[0]+'.')
+  }else console.log('Statistics off. No setup report sent.')
  }
  if(once){
   const rl=createInterface({input:process.stdin,output:process.stdout})
